@@ -363,6 +363,10 @@ tbody tr:hover td{background:#fafbfd}
 .cfg-upload input{display:none}
 @media(max-width:1000px){.cfg-grid{grid-template-columns:1fr}}
 body[data-sec="config"] #kpiGrid{display:none!important}
+[hidden]{display:none!important}
+.sidebar>.nav:not(#navPrincipal):not(:has(.tab:not([hidden]))){display:none}
+.cfg-alerta{display:none;margin:0 0 16px;padding:12px 14px;border-radius:10px;background:#fffaeb;color:#93370d;border:1px solid #fedf89;font-size:13px;line-height:1.5}.cfg-alerta.show{display:block}
+html[data-theme="dark"] .cfg-alerta{background:#33270f;color:#fedf89;border-color:#7a5a17}
 #config>.card:first-child{margin-top:0}
 .sidebar>.nav:not(#navPrincipal){margin-top:10px;padding-top:10px;border-top:1px solid #ffffff14}
 @media(max-width:900px){#btnConfigHeader{display:none!important}}
@@ -799,6 +803,7 @@ html[data-theme="dark"] .cfg-prev-relatorio{background:#fff}
   <section id="config" class="section">
     <div class="card form-card">
       <div class="cfg-cab"><div><h2 class="title">Identidade visual</h2><p class="muted" style="margin:-8px 0 0">Personalize as logomarcas do sistema. As alterações valem para todos os usuários e ficam salvas no Firebase.</p></div><span class="muted small" id="cfgStatus"></span></div>
+      <div class="cfg-alerta" id="cfgAlerta"></div>
       <div class="cfg-grid">
         <div class="cfg-item">
           <div class="cfg-item-cab"><b>Logomarca do sistema</b><span class="muted small">Exibida no canto superior esquerdo, no menu lateral.</span></div>
@@ -2189,7 +2194,7 @@ async function inicializarDados(user){
  const loads=await Promise.all(COLLECTIONS.map(k=>cloudStore.collection(BASE+k).get({source:'server'})));
  COLLECTIONS.forEach((k,i)=>d[k]=loads[i].docs.map(doc=>k==='usuarios'?userFromDoc(doc.data()):doc.data()));
  const perms=await cloudStore.doc(BASE+'config/permissoes').get({source:'server'});d.permissoes=perms.exists?perms.data():{};
- try{const ap=await cloudStore.doc(BASE+'config/aparencia').get({source:'server'});if(ap.exists)aplicarAparencia(ap.data(),true);}catch(e){console.warn('Aparência não carregada do Firebase:',e.code||e);}
+ try{const ap=await cloudStore.doc(BASE+'config/aparencia').get({source:'server'});aparenciaErroServidor='';mesclarAparenciaServidor(ap.exists?ap.data():null);}catch(e){aparenciaErroServidor=e.code||'erro';console.warn('Aparência não carregada do Firebase:',e.code||e);}
  const end=await cloudRef.get({source:'server'});if(end.data().revision!==result.revision)throw Error('Os dados mudaram durante o carregamento. Recarregue a página.');
  cloudRevision=result.revision;return normalizarCloud(d);
 }
@@ -2256,7 +2261,7 @@ try{
    if(!current||!current.ativo)throw Error('Conta sem acesso ao sistema.');
    const msg=bloqueioTeste(current);if(msg)throw Error(msg);
    cloudBaseline=snapshotState(db);cloudFailed=false;cloudRecovery.hidden=true;cloudReady=true;
-   localStorage.setItem(KEY,JSON.stringify(db));entrar(current);authBtn.disabled=false;authErro.textContent='';statusCloud('Dados carregados ✓');
+   localStorage.setItem(KEY,JSON.stringify(db));entrar(current);if(window.sincronizarAparenciaPendente)setTimeout(sincronizarAparenciaPendente,800);authBtn.disabled=false;authErro.textContent='';statusCloud('Dados carregados ✓');
    profileWatch=cloudStore.doc(BASE+'usuarios/'+user.uid).onSnapshot(snap=>{
     if(!snap.exists||!snap.data().ativo){cloudReady=false;document.body.classList.add('locked');authErro.textContent='Seu acesso foi bloqueado ou removido.';}
    },()=>{});
@@ -2271,11 +2276,29 @@ try{
 const APAR_KEY='inspecoes_aparencia_v1';
 const LOGO_PADRAO={sistema:document.querySelector('.logo-side')?.src||'',relatorio:document.querySelector('.logo-auth')?.src||''};
 let aparencia={logoSistema:null,fundoSistema:'transparente',logoRelatorio:null,relatorioSemLogo:false};
+let aparenciaErroServidor='';
 try{const c=JSON.parse(localStorage.getItem(APAR_KEY)||'null');if(c)aparencia={...aparencia,...c};}catch(e){}
 
+function gravarAparenciaLocal(){
+  try{localStorage.setItem(APAR_KEY,JSON.stringify(aparencia));return true;}
+  catch(e){console.warn('Não foi possível guardar a aparência neste aparelho',e);return false;}
+}
+// Junta o que veio do Firebase com o que está neste aparelho, sem perder uma troca ainda não sincronizada
+function mesclarAparenciaServidor(srv){
+  const localPendente=aparencia.pendente&&(!srv||!srv.atualizadoEm||(aparencia.atualizadoEm||'')>srv.atualizadoEm);
+  if(localPendente){aplicarAparencia();return;}
+  aparencia={logoSistema:null,fundoSistema:'transparente',logoRelatorio:null,relatorioSemLogo:false,...(srv||{}),pendente:false};
+  gravarAparenciaLocal();aplicarAparencia();
+}
+async function sincronizarAparenciaPendente(){
+  if(!aparencia.pendente||atual?.perfil!=='admin'||!cloudReady||!cloudStore)return;
+  try{const {pendente,...dados}=aparencia;await cloudStore.doc(BASE+'config/aparencia').set(dados);aparencia.pendente=false;aparenciaErroServidor='';gravarAparenciaLocal();cfgMsg('Sincronizado com o Firebase ✓');}
+  catch(e){aparenciaErroServidor=e.code||'erro';}
+  if(document.getElementById('config')?.classList.contains('active'))renderConfig();
+}
 function aplicarAparencia(dados,doServidor){
   if(dados)aparencia={...aparencia,...dados};
-  if(doServidor){try{localStorage.setItem(APAR_KEY,JSON.stringify(aparencia));}catch(e){}}
+  if(doServidor)gravarAparenciaLocal();
   const img=document.querySelector('.logo-side'),brand=document.querySelector('.sidebar .brand');
   if(img)img.src=aparencia.logoSistema?.src||LOGO_PADRAO.sistema;
   if(brand)brand.classList.toggle('logo-fundo-claro',aparencia.fundoSistema==='claro');
@@ -2291,23 +2314,32 @@ function renderConfig(){
   cfgPrevRelatorio.src=aparencia.logoRelatorio?.src||LOGO_PADRAO.relatorio;
   cfgPrevRelatorio.style.display=semLogo?'none':'';
   cfgSemRelatorio.style.display=semLogo?'':'none';
+  const al=document.getElementById('cfgAlerta');
+  if(al){
+    const negado=/permission-denied/.test(aparenciaErroServidor);
+    al.innerHTML=negado||aparencia.pendente?('<b>As logomarcas ainda não estão salvas no Firebase</b> — por enquanto elas aparecem só neste aparelho.'+(negado?' O Firebase recusou o acesso: abra <b>Usuários e acessos → Copiar regras do Firebase</b>, cole em <b>Firestore → Regras</b> e clique em <b>Publicar</b>. Depois clique em <button class="secondary" style="padding:5px 10px;font-size:12px" onclick="sincronizarAparenciaPendente()">Tentar sincronizar de novo</button>':' <button class="secondary" style="padding:5px 10px;font-size:12px" onclick="sincronizarAparenciaPendente()">Sincronizar agora</button>')):'';
+    al.classList.toggle('show',!!al.innerHTML);
+  }
 }
 function cfgMsg(t){const el=document.getElementById('cfgStatus');if(el)el.textContent=t;}
 async function salvarAparencia(){
-  aparencia.atualizadoEm=new Date().toISOString();
-  try{localStorage.setItem(APAR_KEY,JSON.stringify(aparencia));}catch(e){}
+  aparencia.atualizadoEm=new Date().toISOString();aparencia.pendente=true;
+  const localOk=gravarAparenciaLocal();
   aplicarAparencia();renderConfig();
-  if(!cloudReady||!cloudStore){cfgMsg('Salvo neste aparelho. Conecte-se para sincronizar.');return;}
+  if(!cloudReady||!cloudStore){cfgMsg(localOk?'Salvo neste aparelho. Será enviado ao Firebase no próximo acesso.':'');if(!localOk)alert('Não foi possível guardar a logomarca neste aparelho. Verifique o espaço do navegador.');return;}
   cfgMsg('Salvando...');
   try{
-    await cloudStore.doc(BASE+'config/aparencia').set(aparencia);
-    cfgMsg('Salvo no Firebase ✓');
+    const {pendente,...dados}=aparencia;
+    await cloudStore.doc(BASE+'config/aparencia').set(dados);
+    aparencia.pendente=false;aparenciaErroServidor='';gravarAparenciaLocal();
+    cfgMsg('Salvo no Firebase ✓ — vale para todos os usuários');
   }catch(e){
-    if(/permission-denied/.test(e.code||'')){
-      cfgMsg('Salvo só neste aparelho.');
-      alert('A logomarca foi aplicada neste aparelho, mas o Firebase recusou a gravação.\n\nPara valer para todos os usuários, publique as regras atualizadas: abra "Usuários e acessos" → "Copiar regras do Firebase" e cole em Firestore → Regras → Publicar. Depois, salve a logomarca novamente.');
-    }else cfgMsg('Não foi possível salvar no Firebase: '+mensagemCloud(e));
+    aparenciaErroServidor=e.code||'erro';
+    cfgMsg('Salvo só neste aparelho.');
+    if(/permission-denied/.test(e.code||''))alert('A logomarca foi aplicada neste aparelho, mas o Firebase recusou a gravação porque as regras ainda não foram atualizadas.\n\nAbra "Usuários e acessos" → "Copiar regras do Firebase", cole em Firestore → Regras e clique em Publicar. Depois volte em Configurações e clique em "Tentar sincronizar de novo".');
+    else alert('Não foi possível salvar no Firebase: '+mensagemCloud(e));
   }
+  renderConfig();
 }
 function carregarImagem(src){return new Promise((ok,erro)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>erro(Error('Imagem inválida.'));im.src=src;});}
 function lerArquivo(f){return new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>erro(r.error);r.readAsDataURL(f);});}
@@ -2406,19 +2438,32 @@ document.querySelectorAll('.ano-atual').forEach(function(e){e.textContent=new Da
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let pendingPrompt;
 
+  const FLAG = 'inspecoes_app_instalado';
+  const modos = ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].map(m => matchMedia('(display-mode: ' + m + ')'));
+  let instaladoDetectado = false;
+  const rodandoComoApp = () => modos.some(m => m.matches) || navigator.standalone === true;
   const updateButton = () => {
-    const installed = standalone.matches || navigator.standalone === true;
+    let flag = false;try { flag = localStorage.getItem(FLAG) === '1'; } catch (e) {}
+    const installed = rodandoComoApp() || instaladoDetectado || flag;
+    if (rodandoComoApp()) { try { localStorage.setItem(FLAG, '1'); } catch (e) {} }
     button.hidden = installed;
   };
   updateButton();
-  standalone.addEventListener('change', updateButton);
+  modos.forEach(m => m.addEventListener && m.addEventListener('change', updateButton));
+  // No navegador comum: pergunta ao Chrome se o app já está instalado
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(apps => { if (apps && apps.length) { instaladoDetectado = true; updateButton(); } }).catch(() => {});
+  }
 
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     pendingPrompt = event;
+    // O navegador só oferece instalação quando o app NÃO está instalado
+    if (!rodandoComoApp()) { instaladoDetectado = false; try { localStorage.removeItem(FLAG); } catch (e) {} updateButton(); }
   });
   window.addEventListener('appinstalled', () => {
     pendingPrompt = null;
+    try { localStorage.setItem(FLAG, '1'); } catch (e) {}
     button.hidden = true;
     if (dialog.open) dialog.close();
   });
