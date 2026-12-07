@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>
-(function(){try{var t=localStorage.getItem('inspecoes_tema');if(!t)t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+(function(){try{var t=localStorage.getItem('inspecoes_tema');if(!t)t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}try{if(localStorage.getItem('inspecoes_menu_recolhido')==='1')document.documentElement.classList.add('menu-recolhido');}catch(e){}})();
 </script>
 <style>
 :root{--bg:#f4f7fb;--card:#fff;--primary:#155eef;--primary2:#0f4dcc;--dark:#172033;--muted:#667085;--line:#e4e7ec;--ok:#079455;--warn:#dc6803;--danger:#d92d20;--sidebar:#102a56}
@@ -59,7 +59,7 @@ table{width:100%;border-collapse:collapse;background:white;border-radius:12px;ov
 .uinfo{display:flex;gap:10px;align-items:center}.avatar{width:36px;height:36px;flex:none;border-radius:50%;background:#ffffff1f;display:grid;place-items:center;font-weight:800;font-size:13px}
 .uinfo b{display:block;font-size:14px}.uinfo small{opacity:.72;font-size:12px}
 .ubtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.ubtns button{background:#ffffff14;color:#dbe7ff;padding:9px;font-size:13px}.ubtns button:hover{background:#ffffff26}
-body.locked>aside,body.locked>header,body.locked>.container,body.locked>.bottom-nav,body.locked>.menu-overlay{display:none!important}
+body.locked>aside,body.locked>header,body.locked>.container,body.locked>.bottom-nav,body.locked>.menu-overlay,body.locked>.sb-toggle{display:none!important}
 #auth{display:none;position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#102a56,#155eef);align-items:center;justify-content:center;padding:20px}body.locked #auth{display:flex}
 .auth-card{background:#fff;border-radius:16px;padding:30px;width:100%;max-width:380px;box-shadow:0 20px 50px #10182840}
 .auth-card h2{margin:10px 0 4px;font-size:21px}.auth-card label{margin-top:14px}.auth-card>button{width:100%;margin-top:18px;padding:13px}.auth-brand{font-size:34px}
@@ -395,6 +395,34 @@ html[data-theme="dark"] .cfg-prev-relatorio{background:#fff}
   .tab{padding:12px}
   .tab.active::before{display:none}
 }
+
+/* ===== Menu lateral retrátil (computador) ===== */
+.sb-toggle{display:none}
+@media(min-width:901px){
+  .sidebar,header,.container{transition:width .22s ease,left .22s ease,margin-left .22s ease,padding .22s ease}
+  .sb-toggle{display:grid;place-items:center;position:fixed;top:50%;left:248px;transform:translate(-50%,-50%);width:26px;height:52px;padding:0;border-radius:14px;background:var(--card);color:#475467;border:1px solid var(--line);box-shadow:0 2px 8px #10182826;z-index:25;cursor:pointer;transition:left .22s ease,background .15s,color .15s}
+  .sb-toggle:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .sb-toggle svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s ease}
+  html[data-theme="dark"] .sb-toggle{background:#1b2742;color:#cbd5e1;border-color:#2b3a5a}
+  html[data-theme="dark"] .sb-toggle:hover{background:var(--primary);color:#fff}
+  html.menu-recolhido .sb-toggle{left:72px}
+  html.menu-recolhido .sb-toggle svg{transform:rotate(180deg)}
+  html.menu-recolhido .sidebar{width:72px;padding-left:10px;padding-right:10px;overflow-x:hidden}
+  html.menu-recolhido header{left:72px}
+  html.menu-recolhido .container{margin-left:72px}
+  html.menu-recolhido .brand{padding:2px 0 14px;text-align:center}
+  html.menu-recolhido .logo-side{max-width:48px;max-height:40px}
+  html.menu-recolhido .brand.logo-fundo-claro .logo-side{padding:4px}
+  html.menu-recolhido .nav-grupo{font-size:0;padding:8px 0;margin:4px 6px;border-top:1px solid #ffffff1f}
+  html.menu-recolhido .nav-grupo:first-child{border-top:0;padding:0;margin:0}
+  html.menu-recolhido .tab{justify-content:center;padding:10px 0;gap:0}
+  html.menu-recolhido .tab>span{display:none}
+  html.menu-recolhido .tab .ti{width:20px;height:20px}
+  html.menu-recolhido .tab.active::before{left:-10px}
+  html.menu-recolhido .links-ext small{display:none}
+  html.menu-recolhido .link-fds{justify-content:center;padding:10px 0}
+  html.menu-recolhido .link-fds .txt,html.menu-recolhido .link-fds .ext{display:none}
+}
 </style>
 <style>
 #dialogInstalarInspecoes{width:min(460px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--card);color:var(--dark);line-height:1.5}
@@ -499,6 +527,7 @@ html[data-theme="dark"] .cfg-prev-relatorio{background:#fff}
     <a class="link-fds" id="linkPortalFds" href="https://eguilherme88-wq.github.io/sistema-sst/#fds-portal" target="_blank" rel="noopener" title="Abrir o Portal de Produtos Químicos (FDS) em uma nova aba"><span class="ico">🧪</span><span class="txt"><b>Produtos químicos</b><em>Portal de FDS</em></span><span class="ext">↗</span></a>
   </div>
 </aside>
+<button type="button" class="sb-toggle" id="btnRecolherMenu" onclick="alternarMenuRecolhido()" aria-label="Recolher menu" title="Recolher menu"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
 
 <header>
   <button class="menu-btn" onclick="toggleMenu()" aria-label="Abrir menu">☰</button>
@@ -1941,6 +1970,16 @@ function atualizarBtnFiltros(){
 function toggleUserMenu(e){if(window.innerWidth>900)return;e?.stopPropagation();userHead.classList.toggle('aberto')}
 function fecharUserMenu(){userHead.classList.remove('aberto')}
 document.addEventListener('click',e=>{if(!userHead.contains(e.target))fecharUserMenu()});
+// Menu lateral retrátil (computador): recolhe para mostrar só os ícones
+function alternarMenuRecolhido(forcar){
+  const h=document.documentElement,rec=forcar===undefined?!h.classList.contains('menu-recolhido'):forcar;
+  h.classList.toggle('menu-recolhido',rec);
+  try{localStorage.setItem('inspecoes_menu_recolhido',rec?'1':'0')}catch(e){}
+  const b=document.getElementById('btnRecolherMenu');
+  if(b){const t=rec?'Expandir menu':'Recolher menu';b.title=t;b.setAttribute('aria-label',t)}
+  document.querySelectorAll('.sidebar .tab').forEach(tab=>{const sp=tab.querySelector('span');if(sp&&!tab.dataset.tituloOrig){tab.dataset.tituloOrig=tab.getAttribute('title')||'';}if(sp)rec?tab.setAttribute('title',sp.textContent.trim()):(tab.dataset.tituloOrig?tab.setAttribute('title',tab.dataset.tituloOrig):tab.removeAttribute('title'))});
+}
+document.addEventListener('DOMContentLoaded',()=>alternarMenuRecolhido(document.documentElement.classList.contains('menu-recolhido')));
 function toggleMenu(abrirMenu){
   const b=document.body,abre=abrirMenu===undefined?!b.classList.contains('menu-aberto'):abrirMenu;
   b.classList.toggle('menu-aberto',abre);
